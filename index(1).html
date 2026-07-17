@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cabárceno · Aniversario Gael &amp; Irene</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,750&family=Karla:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mina:#9a4a2b;        /* ocre de la antigua mina de hierro */
+    --bosque:#2c4a3b;      /* verde profundo cántabro */
+    --laguna:#3e8e8c;      /* turquesa de los lagos */
+    --piedra:#f3ede3;      /* fondo hueso cálido */
+    --tinta:#22271f;       /* tinta */
+    --niebla:#e6ddcd;      /* bordes suaves */
+    --blanco:#fffdf8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Karla',sans-serif;
+    background:var(--piedra);
+    color:var(--tinta);
+    line-height:1.55;
+  }
+
+  /* ---------- Layout ---------- */
+  .app{display:grid;grid-template-columns:440px 1fr;height:100vh}
+  .panel{overflow-y:auto;background:var(--piedra);border-right:1px solid var(--niebla)}
+  .map-wrap{position:relative}
+  #map{height:100%;width:100%;background:#dfe8dd}
+
+  @media (max-width:900px){
+    .app{display:block;height:auto}
+    .map-wrap{height:55vh;position:sticky;top:0;z-index:500}
+    .panel{border-right:none}
+  }
+
+  /* ---------- Cabecera ---------- */
+  header{
+    background:var(--bosque);
+    color:var(--piedra);
+    padding:28px 26px 24px;
+    position:relative;
+    overflow:hidden;
+  }
+  header::after{
+    content:"";
+    position:absolute;inset:auto -40px -70px auto;
+    width:190px;height:190px;border-radius:50%;
+    border:1.5px solid rgba(243,237,227,.18);
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;
+    color:#bfd2c4;margin-bottom:10px;
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:650;font-size:2.05rem;line-height:1.08;
+    margin-bottom:12px;
+  }
+  h1 em{font-style:italic;color:#e9c99b}
+  .stamp{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:'IBM Plex Mono',monospace;font-size:.72rem;
+    border:1px solid rgba(243,237,227,.35);border-radius:999px;
+    padding:5px 12px;color:var(--piedra);
+  }
+  .stamp b{color:#e9c99b;font-weight:600}
+
+  /* ---------- Selector de día ---------- */
+  .daypick{padding:18px 26px 6px}
+  .daypick p{
+    font-family:'IBM Plex Mono',monospace;font-size:.7rem;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--mina);
+    margin-bottom:8px;
+  }
+  .daypick .opts{display:flex;gap:6px;flex-wrap:wrap}
+  .daypick button{
+    font-family:'Karla',sans-serif;font-size:.82rem;font-weight:700;
+    padding:7px 12px;border-radius:999px;cursor:pointer;
+    border:1.5px solid var(--bosque);background:transparent;color:var(--bosque);
+    transition:background .15s,color .15s;
+  }
+  .daypick button.active{background:var(--bosque);color:var(--piedra)}
+  .daynote{
+    margin:10px 26px 0;padding:10px 14px;
+    background:var(--blanco);border:1px solid var(--niebla);border-radius:10px;
+    font-size:.85rem;
+  }
+  .daynote strong{color:var(--mina)}
+
+  /* ---------- Itinerario ---------- */
+  .route{padding:18px 26px 40px}
+  .route > h2{
+    font-family:'Fraunces',serif;font-weight:650;font-size:1.2rem;
+    margin:14px 0 16px;
+  }
+  .stop{
+    position:relative;
+    padding:14px 14px 14px 58px;
+    background:var(--blanco);
+    border:1px solid var(--niebla);
+    border-radius:14px;
+    margin-bottom:14px;
+    cursor:pointer;
+    transition:border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .stop:hover{border-color:var(--laguna)}
+  .stop.active{
+    border-color:var(--mina);
+    box-shadow:0 6px 18px rgba(154,74,43,.14);
+    transform:translateY(-1px);
+  }
+  /* línea de ruta */
+  .stop::before{
+    content:"";position:absolute;left:31px;top:-15px;bottom:-15px;
+    width:2px;background:var(--niebla);
+  }
+  .stop:first-of-type::before{top:26px}
+  .stop:last-of-type::before{bottom:auto;height:26px}
+  .stop .num{
+    position:absolute;left:18px;top:16px;z-index:1;
+    width:28px;height:28px;border-radius:50%;
+    background:var(--bosque);color:var(--piedra);
+    font-family:'IBM Plex Mono',monospace;font-size:.8rem;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid var(--piedra);
+  }
+  .stop.hito .num{background:var(--mina)}
+  .stop .hora{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:.72rem;font-weight:600;letter-spacing:.08em;
+    color:var(--mina);text-transform:uppercase;
+  }
+  .stop h3{
+    font-family:'Fraunces',serif;font-weight:650;font-size:1.05rem;
+    margin:2px 0 4px;
+  }
+  .stop h3 .emo{font-family:'Karla';font-size:1rem;margin-right:4px}
+  .stop p{font-size:.87rem;color:#4a5044}
+  .stop .tip{
+    margin-top:8px;padding:8px 10px;border-radius:8px;
+    background:rgba(62,142,140,.09);
+    font-size:.8rem;color:var(--bosque);
+  }
+  .stop .tip b{color:var(--laguna)}
+  .stop .aprox{
+    font-family:'IBM Plex Mono',monospace;font-size:.62rem;
+    color:#9a9584;display:block;margin-top:6px;
+  }
+
+  /* ---------- Info práctica ---------- */
+  .practico{
+    margin:26px 0 0;padding:18px;
+    background:var(--bosque);color:var(--piedra);border-radius:14px;
+  }
+  .practico h2{
+    font-family:'Fraunces',serif;font-size:1.1rem;font-weight:650;margin-bottom:10px;
+  }
+  .practico dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.85rem}
+  .practico dt{font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:#bfd2c4;padding-top:2px}
+  .practico dd a{color:#e9c99b}
+  .fin{
+    text-align:center;margin-top:26px;
+    font-family:'Fraunces',serif;font-style:italic;color:var(--mina);font-size:.95rem;
+  }
+
+  /* ---------- Marcadores Leaflet ---------- */
+  .pin{
+    width:32px;height:32px;border-radius:50%;
+    background:var(--bosque);color:var(--piedra);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'IBM Plex Mono',monospace;font-size:.85rem;font-weight:600;
+    border:2.5px solid var(--piedra);
+    box-shadow:0 2px 8px rgba(34,39,31,.35);
+    transition:transform .15s;
+  }
+  .pin.hito{background:var(--mina)}
+  .pin.sel{transform:scale(1.25);background:var(--laguna)}
+  .leaflet-popup-content-wrapper{
+    border-radius:12px;font-family:'Karla',sans-serif;background:var(--blanco);
+  }
+  .leaflet-popup-content{margin:12px 16px}
+  .pop-h{font-family:'Fraunces',serif;font-weight:650;font-size:1rem;margin-bottom:2px}
+  .pop-t{font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--mina);letter-spacing:.08em}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ PANEL IZQUIERDO ============ -->
+  <aside class="panel">
+    <header>
+      <p class="eyebrow">Parque de la Naturaleza · Cantabria</p>
+      <h1>Un día en <em>Cabárceno</em></h1>
+      <span class="stamp">✦ <b>1 año</b> · Gael &amp; Irene</span>
+    </header>
+
+    <div class="daypick">
+      <p>¿Qué día vais?</p>
+      <div class="opts" id="opts">
+        <button data-mode="verano">Julio – Agosto</button>
+        <button data-mode="finde" class="active">Fin de semana (sept.)</button>
+        <button data-mode="semana">Entre semana (sept.)</button>
+      </div>
+    </div>
+    <div class="daynote" id="daynote"></div>
+
+    <div class="route">
+      <h2>Hoja de ruta</h2>
+      <div id="stops"></div>
+
+      <div class="practico">
+        <h2>Antes de salir</h2>
+        <dl>
+          <dt>Entradas</dt><dd>Compradlas online en <a href="https://entradas.parquedecabarceno.com/" target="_blank" rel="noopener">entradas.parquedecabarceno.com</a> — evitáis cola en taquilla.</dd>
+          <dt>Coche</dt><dd>El parque se recorre en coche (~20 km de carreteras interiores). Depósito con algo de gasolina y sin prisa: límite 30 km/h.</dd>
+          <dt>Telecabina</dt><dd>Incluida en la entrada. 4 líneas; podéis subir y bajar donde queráis.</dd>
+          <dt>Comida</dt><dd>Self-service y cafeterías dentro, pero un picnic en los miradores es más especial (hay mesas junto a varios recintos).</dd>
+          <dt>Ojo</dt><dd>La demostración de leones marinos ya no se realiza: su recinto se readaptó por bienestar animal. El recinto sí se puede visitar.</dd>
+          <dt>Teléfono</dt><dd>InfoCabárceno: 606 592 281 (WhatsApp)</dd>
+        </dl>
+      </div>
+
+      <p class="fin">— Feliz primer aniversario —</p>
+    </div>
+  </aside>
+
+  <!-- ============ MAPA ============ -->
+  <div class="map-wrap">
+    <div id="map"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ================= DATOS ================= */
+
+// Horarios oficiales (web del parque, actualizada julio 2026)
+const MODES = {
+  verano: {
+    nota: "<strong>Julio y agosto:</strong> taquillas de 9:00 a 18:00 (podéis quedaros dentro hasta el ocaso). Telecabina 9:30 – 18:30 (última subida 18:00). Vuelos de rapaces: 12:00, 15:30 y 17:30.",
+    llegada: "9:00", demo1: "12:00", demo2: "15:30 y 17:30",
+    teleUlt: "18:00"
+  },
+  finde: {
+    nota: "<strong>Fin de semana de septiembre:</strong> taquillas de 9:30 a 18:00 (dentro, hasta el ocaso). Telecabina 9:45 – 17:45 (última subida 17:15). Vuelos de rapaces: 12:00, 15:30 y 17:30.",
+    llegada: "9:30", demo1: "12:00", demo2: "15:30 y 17:30",
+    teleUlt: "17:15"
+  },
+  semana: {
+    nota: "<strong>Lunes a viernes de septiembre:</strong> taquillas de 9:30 a 18:00 (dentro, hasta el ocaso). Telecabina 9:45 – 17:45 (última subida 17:15). Vuelos de rapaces: 12:00 y 16:00 — menos gente, misma magia.",
+    llegada: "9:30", demo1: "12:00", demo2: "16:00",
+    teleUlt: "17:15"
+  }
+};
+
+// Paradas en orden de visita. hito = momento estrella del día.
+const STOPS = [
+  {
+    n:1, hora:m=>m.llegada, nombre:"Taquillas · Entrada de Obregón", emo:"🎟️",
+    lat:43.34919, lng:-3.85370,
+    desc:"Llegad a la apertura: el parque de buena mañana, con niebla baja entre las rocas de la antigua mina, es otro mundo. Recoged el plano en la entrada.",
+    tip:"<b>Tip:</b> con la entrada online vais directos a la barrera con el QR."
+  },
+  {
+    n:2, hora:()=> "9:45", nombre:"Ruta de los osos pardos", emo:"🐻",
+    lat:43.3565, lng:-3.8435, aprox:true,
+    desc:"Primer tramo en coche atravesando la mayor reserva de osos de Europa (unos 60 ejemplares entre rocas kársticas). A primera hora están más activos.",
+    tip:"<b>Tip:</b> parad en los miradores, apagad el motor y esperad un minuto en silencio."
+  },
+  {
+    n:3, hora:()=> "10:30", nombre:"Telecabina — vuelta panorámica", emo:"🚡", hito:true,
+    lat:43.36026, lng:-3.83692,
+    desc:"Aparcad y subid a la telecabina temprano, antes de las colas. Sobrevolaréis osos, elefantes y los lagos turquesa de la mina. Es EL momento foto de pareja.",
+    tip:"<b>Tip:</b> pedid cabina para vosotros solos si no hay mucha gente; la línea de los osos es la más espectacular."
+  },
+  {
+    n:4, hora:m=>"11:45 → demo "+m.demo1, nombre:"Demostración de aves rapaces", emo:"🦅", hito:true,
+    lat:43.35815, lng:-3.82277,
+    desc:"Buitres leonados, halcones peregrinos, milanos… vuelan a centímetros de vuestras cabezas. Es la actividad mejor valorada del parque y el aforo es limitado.",
+    tip:"<b>Importante:</b> llegad 20–30 min antes para coger sitio en la grada central."
+  },
+  {
+    n:5, hora:()=> "13:15", nombre:"Mirador de los elefantes", emo:"🐘",
+    lat:43.36047, lng:-3.82407,
+    desc:"A dos pasos de la demo: la mayor manada de elefantes africanos en un valle enorme. Desde la terraza del restaurante Los Elefantes se ven mientras coméis algo.",
+    tip:"<b>Tip:</b> si preferís picnic, hay mesas con vistas al valle."
+  },
+  {
+    n:6, hora:()=> "14:00", nombre:"Comida", emo:"🍽️",
+    lat:43.35627, lng:-3.83513,
+    desc:"Opción tranquila: Bar-Restaurante Los Osos (menú del día, raciones generosas) o vuestro propio picnic en cualquiera de las áreas con mesas. Recargad pilas.",
+    tip:"<b>Tip:</b> comed pronto (14:00) para tener la tarde entera por delante."
+  },
+  {
+    n:7, hora:()=> "15:15", nombre:"Casa de las jirafas y llanura africana", emo:"🦒",
+    lat:43.35560, lng:-3.83724,
+    desc:"Jirafas, avestruces y antílopes compartiendo pradera. La nueva casa de las jirafas permite verlas muy de cerca.",
+    tip:"<b>Tip:</b> seguid en coche hacia hipopótamos y rinocerontes, están en la misma zona sur."
+  },
+  {
+    n:8, hora:()=> "16:15", nombre:"Gorilas y tigres", emo:"🦍",
+    lat:43.34475, lng:-3.84027,
+    desc:"Comparten aparcamiento: el recinto acristalado de los gorilas (¡os miran a los ojos!) y la ladera de los tigres. De las visitas más cercanas de todo el parque.",
+    tip:"<b>Tip:</b> paciencia en el cristal de los gorilas; si hace fresco están dentro y se ven mejor."
+  },
+  {
+    n:9, hora:m=>"17:15 · 2ª demo: "+m.demo2, nombre:"Comodín de la tarde", emo:"🃏",
+    lat:43.35100, lng:-3.84900, aprox:true,
+    desc:"Elegid según energía: repetir vuelo de rapaces en su 2ª sesión, ver el reptilario, o pasear junto al lago del Acebo y el recinto de los leones marinos (visita libre).",
+    tip:"<b>Tip:</b> última subida a la telecabina a las <span class='tele-ult'></span> si os quedó alguna línea pendiente."
+  },
+  {
+    n:10, hora:()=> "18:30", nombre:"Atardecer en el mirador del lavadero", emo:"🌅", hito:true,
+    lat:43.35149, lng:-3.85040,
+    desc:"Aunque las taquillas cierren, podéis quedaros dentro hasta el ocaso. Terminad en el mirador del antiguo lavadero de la mina, con la luz dorada sobre los lagos. El cierre perfecto para un aniversario.",
+    tip:"<b>Tip:</b> llevad algo dulce y un refresco guardado en el coche para brindar aquí."
+  }
+];
+
+/* ================= MAPA ================= */
+const map = L.map('map', {zoomControl:true}).setView([43.3535, -3.8385], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+const markers = [];
+function makeIcon(s, sel){
+  return L.divIcon({
+    className:'',
+    html:`<div class="pin ${s.hito?'hito':''} ${sel?'sel':''}">${s.n}</div>`,
+    iconSize:[32,32], iconAnchor:[16,16], popupAnchor:[0,-14]
+  });
+}
+
+STOPS.forEach(s=>{
+  const mk = L.marker([s.lat, s.lng], {icon: makeIcon(s,false)}).addTo(map);
+  mk.bindPopup(`<div class="pop-h">${s.emo} ${s.nombre}</div><div class="pop-t" data-pop="${s.n}"></div>`);
+  mk.on('click', ()=> selectStop(s.n, false));
+  markers.push(mk);
+});
+
+// Ruta orientativa (no sigue las carreteras exactas)
+L.polyline(STOPS.map(s=>[s.lat,s.lng]), {
+  color:'#9a4a2b', weight:2.5, dashArray:'6 7', opacity:.75
+}).addTo(map);
+
+map.fitBounds(L.latLngBounds(STOPS.map(s=>[s.lat,s.lng])).pad(0.12));
+
+/* ================= ITINERARIO ================= */
+let mode = 'finde';
+const stopsEl = document.getElementById('stops');
+
+function horaDe(s){ return typeof s.hora === 'function' ? s.hora(MODES[mode]) : s.hora; }
+
+function render(){
+  document.getElementById('daynote').innerHTML = MODES[mode].nota;
+  stopsEl.innerHTML = STOPS.map(s=>`
+    <div class="stop ${s.hito?'hito':''}" id="stop-${s.n}" data-n="${s.n}">
+      <div class="num">${s.n}</div>
+      <div class="hora">${horaDe(s)}</div>
+      <h3><span class="emo">${s.emo}</span>${s.nombre}</h3>
+      <p>${s.desc}</p>
+      <div class="tip">${s.tip}</div>
+      ${s.aprox ? '<span class="aprox">· posición aproximada en el mapa</span>' : ''}
+    </div>`).join('');
+
+  document.querySelectorAll('.tele-ult').forEach(el=> el.textContent = MODES[mode].teleUlt);
+  document.querySelectorAll('.stop').forEach(el=>{
+    el.addEventListener('click', ()=> selectStop(+el.dataset.n, true));
+  });
+  // refresca horas en popups
+  document.querySelectorAll('[data-pop]').forEach(el=>{
+    const s = STOPS[+el.dataset.pop - 1];
+    el.textContent = horaDe(s);
+  });
+}
+
+let selected = null;
+function selectStop(n, fly){
+  selected = n;
+  document.querySelectorAll('.stop').forEach(el=>
+    el.classList.toggle('active', +el.dataset.n === n));
+  STOPS.forEach((s,i)=> markers[i].setIcon(makeIcon(s, s.n===n)));
+
+  const s = STOPS[n-1], mk = markers[n-1];
+  mk.setPopupContent(`<div class="pop-h">${s.emo} ${s.nombre}</div><div class="pop-t">${horaDe(s)}</div>`);
+  if(fly){ map.flyTo([s.lat, s.lng], 16, {duration:.7}); }
+  mk.openPopup();
+
+  const card = document.getElementById('stop-'+n);
+  if(card && !fly){ card.scrollIntoView({behavior:'smooth', block:'center'}); }
+}
+
+/* ================= SELECTOR DE DÍA ================= */
+document.querySelectorAll('#opts button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#opts button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+    render();
+    if(selected) selectStop(selected, false);
+  });
+});
+
+render();
+</script>
+</body>
+</html>
